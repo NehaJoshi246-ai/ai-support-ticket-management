@@ -1,13 +1,12 @@
 import { useCallback, useMemo, useState } from "react";
 import { emailAdapter, pushAdapter, smsAdapter } from "@core/channels/stub-adapters.js";
 import { NotificationOrchestrator } from "@core/orchestrator.js";
-import type { UserNotificationPreferences } from "@core/preferences.js";
 import { InMemoryStore } from "@core/store/memory-store.js";
-import type { Channel, NotificationCategory } from "@core/types.js";
 import { NotificationPriority } from "@core/types.js";
-import type { DispatchResult } from "@core/orchestrator.js";
 
-function defaultPrefs(): UserNotificationPreferences {
+const CHANNELS = ["email", "sms", "push"];
+
+function defaultPrefs() {
   return {
     userId: "user-demo",
     timezone: "Asia/Kolkata",
@@ -30,10 +29,10 @@ export function App() {
   const [prefs, setPrefs] = useState(defaultPrefs);
   const [title, setTitle] = useState("New sign-in detected");
   const [body, setBody] = useState("Your account was accessed from a new device.");
-  const [category, setCategory] = useState<NotificationCategory>("security");
-  const [priority, setPriority] = useState<NotificationPriority>(NotificationPriority.CRITICAL);
+  const [category, setCategory] = useState("security");
+  const [priority, setPriority] = useState(NotificationPriority.CRITICAL);
   const [busy, setBusy] = useState(false);
-  const [log, setLog] = useState<DispatchResult[]>([]);
+  const [log, setLog] = useState([]);
 
   const store = useMemo(() => new InMemoryStore(), []);
   const orchestrator = useMemo(
@@ -51,7 +50,7 @@ export function App() {
 
   const attempts = store.attempts.slice().reverse();
 
-  const updateChannel = (ch: Channel, patch: Partial<UserNotificationPreferences["channels"][Channel]>) => {
+  const updateChannel = (ch, patch) => {
     setPrefs((p) => ({
       ...p,
       channels: { ...p.channels, [ch]: { ...p.channels[ch], ...patch } },
@@ -71,7 +70,7 @@ export function App() {
           idempotencyKey: `${category}:${Date.now()}`,
           createdAt: new Date(),
           payload: { title, body, actionUrl: "https://app.example.com/security" },
-          forceChannels: priority >= NotificationPriority.HIGH ? (["sms"] as Channel[]) : undefined,
+          forceChannels: priority >= NotificationPriority.HIGH ? ["sms"] : undefined,
         },
         prefs,
       );
@@ -105,7 +104,7 @@ export function App() {
           <div className="grid two">
             <label>
               Category
-              <select value={category} onChange={(e) => setCategory(e.target.value as NotificationCategory)}>
+              <select value={category} onChange={(e) => setCategory(e.target.value)}>
                 <option value="transactional">Transactional</option>
                 <option value="security">Security</option>
                 <option value="account">Account</option>
@@ -115,10 +114,7 @@ export function App() {
             </label>
             <label>
               Priority
-              <select
-                value={priority}
-                onChange={(e) => setPriority(Number(e.target.value) as NotificationPriority)}
-              >
+              <select value={priority} onChange={(e) => setPriority(Number(e.target.value))}>
                 <option value={NotificationPriority.LOW}>Low</option>
                 <option value={NotificationPriority.NORMAL}>Normal</option>
                 <option value={NotificationPriority.HIGH}>High</option>
@@ -133,7 +129,7 @@ export function App() {
 
         <section className="card">
           <h2>User preferences</h2>
-          {(["email", "sms", "push"] as Channel[]).map((ch) => (
+          {CHANNELS.map((ch) => (
             <ChannelPrefs key={ch} ch={ch} prefs={prefs} onChange={updateChannel} />
           ))}
           <label className="toggle">
@@ -201,15 +197,7 @@ export function App() {
   );
 }
 
-function ChannelPrefs({
-  ch,
-  prefs,
-  onChange,
-}: {
-  ch: Channel;
-  prefs: UserNotificationPreferences;
-  onChange: (ch: Channel, patch: Partial<UserNotificationPreferences["channels"][Channel]>) => void;
-}) {
+function ChannelPrefs({ ch, prefs, onChange }) {
   const pref = prefs.channels[ch];
   return (
     <fieldset style={{ border: "1px solid var(--border)", borderRadius: 8, marginBottom: "0.75rem", padding: "0.6rem" }}>
